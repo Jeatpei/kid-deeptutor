@@ -1,0 +1,25 @@
+{
+  "name": "小樹苗 AI 伴學家教｜國小 1–6 年級鷹架知識圖譜",
+  "short_name": "小樹苗伴學家教",
+  "description": "借鏡 HKUDS/DeepTutor 專為台灣國小 1–6 年級打造的個人化伴學家教 PWA：內建 108 課綱四科互動知識圖譜、三層鷹架不直接暴雷引導解題、錯題前置觀念診所與選配 Gemini AI 大腦！",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FBF7EE",
+  "theme_color": "#1E6F5C",
+  "orientation": "any",
+  "lang": "zh-TW",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

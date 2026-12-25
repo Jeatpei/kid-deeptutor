@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>小樹苗 AI 伴學家教｜台灣 1–6 年級知識星圖 × 鷹架家教</title>
+  <meta name="description" content="改編自 DeepTutor 理念的台灣國小 1–6 年級個人化 AI 伴學家教：互動知識星圖、三層蘇格拉底鷹架引導、錯題先備補救診所，完全免費離線可用。" />
+  <meta name="theme-color" content="#1E6F5C" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部導覽列 -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icons/icon-192.png" alt="小樹苗貓頭鷹圖示" class="brand-icon" />
+        <div class="brand-text">
+          <h1>小樹苗 AI 伴學家教</h1>
+          <p class="brand-sub" id="student-greeting">台灣 108 課綱 1–6 年級知識星圖 × 三層鷹架家教</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="tool-btn" id="btn-tts-toggle" aria-label="切換語音朗讀">🔊 朗讀開</button>
+        <button type="button" class="tool-btn" id="btn-ai-settings" aria-label="AI大腦與學生設定">⚙️ <span class="hide-sm">AI大腦與設定</span></button>
+      </div>
+    </header>
+
+    <!-- 年級與科目篩選列 -->
+    <section class="filter-ribbon" aria-label="年級與科目篩選">
+      <div class="pill-group" id="subject-pills"></div>
+      <div class="pill-group" id="grade-pills"></div>
+    </section>
+
+    <!-- 三大核心分頁 -->
+    <nav class="mode-tabs" role="tablist" aria-label="主要學習模式">
+      <button type="button" class="mode-tab active" data-tab="graph" role="tab" aria-selected="true">
+        <span>🗺️</span><span>知識星圖</span>
+      </button>
+      <button type="button" class="mode-tab" data-tab="tutor" role="tab" aria-selected="false">
+        <span>🦉</span><span>鷹架伴學教室</span>
+      </button>
+      <button type="button" class="mode-tab" data-tab="clinic" role="tab" aria-selected="false">
+        <span>🩺</span><span>錯題鷹架診所</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: 互動知識星圖 -->
+    <main id="panel-graph" class="panel active" role="tabpanel">
+      <div class="graph-workspace">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="graph-heading">🔢 數學 知識星圖（全部 1–6 年級）</h2>
+              <p class="card-sub">箭頭代表「先備知識順序」：點選任何一顆知識星，查看前修基礎並開始三層鷹架學習！</p>
+            </div>
+          </div>
+
+          <div class="graph-viewport">
+            <svg id="kg-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+
+          <div class="graph-legend" aria-label="節點狀態圖例">
+            <span><i class="leg-dot" style="background:#235147;"></i>🌱 未探索</span>
+            <span><i class="leg-dot" style="background:#2B6CA3;"></i>🧭 學習中</span>
+            <span><i class="leg-dot" style="background:#B34537;"></i>🩹 需加強鷹架</span>
+            <span><i class="leg-dot" style="background:#D9951A;"></i>🌟 已精熟點亮</span>
+          </div>
+        </section>
+
+        <aside class="card node-inspector" id="node-inspector" aria-label="知識節點詳情">
+          <!-- JS 動態渲染 -->
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 2: 三層鷹架伴學教室 ＋ 自由發問作業小老師 -->
+    <section id="panel-tutor" class="panel" role="tabpanel">
+      <div class="tutor-layout">
+        <!-- 左欄：三層蘇格拉底鷹架引導 -->
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="tag-row" id="tutor-node-meta" style="margin-bottom:6px;"></div>
+              <h2 id="tutor-node-title">通分與異分母分數加減</h2>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" id="btn-speak-hint">🔊 唸給我聽</button>
+              <button type="button" class="btn btn-sm" id="btn-back-graph">🗺️ 換單元</button>
+            </div>
+          </div>
+
+          <!-- 3 層鷹架進度階梯 -->
+          <div class="scaffold-ladder" id="scaffold-ladder"></div>
+
+          <!-- 生活情境挑戰題 -->
+          <div class="question-box">
+            <div style="font-size:0.8rem;font-weight:900;color:var(--sage-dark);">📖 本關生活情境題</div>
+            <div class="question-text" id="tutor-problem"></div>
+          </div>
+
+          <!-- 貓頭鷹老師引導氣泡 -->
+          <div class="owl-bubble" id="owl-bubble">
+            <div class="owl-face" id="owl-face">🦉</div>
+            <div class="owl-msg" id="owl-msg"></div>
+          </div>
+
+          <!-- 答錯時自動跳出的先備知識補救區 -->
+          <div class="prereq-box" id="tutor-prereq-alert" hidden style="margin-bottom:14px;border-color:var(--coral);background:var(--coral-soft);"></div>
+
+          <!-- 互動選項 -->
+          <div class="choice-grid" id="choice-grid"></div>
+
+          <!-- 下一步 / 破關操作列 -->
+          <div id="tutor-next-row" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+        </article>
+
+        <!-- 右欄：自由發問作業蘇格拉底家教 -->
+        <aside class="card" aria-label="自由發問作業家教">
+          <div class="card-head" style="margin-bottom:8px;">
+            <div>
+              <h2>💬 作業哪裡卡住？自由發問</h2>
+              <p class="card-sub">貓頭鷹老師不直接給答案，會先幫你搭鷹架拆解思路！</p>
+            </div>
+            <span class="meta-tag honey" id="chat-mode-badge">🟢 離線蘇格拉底大腦</span>
+          </div>
+
+          <div class="prereq-chips" id="quick-ask-row" style="margin-bottom:10px;"></div>
+
+          <div class="chat-log" id="chat-log" aria-live="polite"></div>
+
+          <form class="chat-input-row" id="chat-form">
+            <input type="text" id="chat-input" placeholder="例如：1/2 + 1/3 怎麼通分？或輸入不懂的題目..." autocomplete="off" />
+            <button type="submit" class="btn btn-sky btn-sm" id="chat-send-btn">發問</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 3: 錯題鷹架診所與家長／老師診斷報告 -->
+    <section id="panel-clinic" class="panel" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>🩺 錯題鷹架診所＆學習診斷報告</h2>
+            <p class="card-sub">自動追蹤孩子在哪個知識節點卡關，並沿著星圖箭頭開立「先備知識補救處方箋」！</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sage btn-sm" id="btn-copy-report">📋 複製家長／老師報告</button>
+            <button type="button" class="btn btn-sm" id="btn-reset-progress">🔄 重設紀錄</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="clinic-stats"></div>
+
+        <h3 style="margin:6px 0 10px;font-size:1.05rem;font-weight:900;">🩹 貓頭鷹鷹架處方箋</h3>
+        <div class="clinic-list" id="clinic-list" style="margin-bottom:18px;"></div>
+
+        <h3 style="margin:6px 0 10px;font-size:1.05rem;font-weight:900;">📊 四大學科精熟度總覽</h3>
+        <div id="subject-bars"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 設定與 BYOK 免費 Gemini AI 彈窗 -->
+  <div class="modal-backdrop" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <h3 id="settings-title">⚙️ AI 大腦與學生設定</h3>
+      <p class="card-sub" style="margin-bottom:12px;">
+        免金鑰就能 100% 離線使用內建 1–6 年級知識星圖與三層鷹架題庫！若希望「自由發問」能回答任意課外作業題，家長可選填免費 Google AI Studio（Gemini）金鑰，金鑰只會保存在這台裝置的瀏覽器本機。
+      </p>
+
+      <div class="field">
+        <label for="input-student-name">小朋友暱稱</label>
+        <input type="text" id="input-student-name" maxlength="20" placeholder="例如：小宇、晴晴、小樹苗同學" />
+      </div>
+
+      <div class="field">
+        <label for="input-gemini-key">選配：免費 Gemini API Key（留空則維持 100% 離線模式）</label>
+        <input type="password" id="input-gemini-key" placeholder="AIza..." autocomplete="off" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-sm" id="btn-clear-key">清除金鑰</button>
+        <button type="button" class="btn btn-sm" id="btn-close-modal">取消</button>
+        <button type="button" class="btn btn-sage btn-sm" id="btn-save-settings">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
