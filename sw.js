@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kid-deeptutor-v1';
+const CACHE_NAME = 'kid-deeptutor-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './data/curriculum.js',
   './js/graph.js',
   './js/ai.js',
+  './js/rewards.js',
   './js/app.js'
 ];
 

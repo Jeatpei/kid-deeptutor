@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>小樹苗 AI 伴學家教｜台灣 1–6 年級知識星圖 × 鷹架家教</title>
-  <meta name="description" content="改編自 DeepTutor 理念的台灣國小 1–6 年級個人化 AI 伴學家教：互動知識星圖、三層蘇格拉底鷹架引導、錯題先備補救診所，完全免費離線可用。" />
+  <title>小樹苗 AI 伴學家教｜台灣 1–6 年級知識星圖 × 鷹架家教 × 集星換獎品</title>
+  <meta name="description" content="改編自 DeepTutor 理念的台灣國小 1–6 年級個人化 AI 伴學家教：44 單元互動知識星圖、三層蘇格拉底鷹架引導、錯題補救診所與集星換獎品系統，完全免費離線可用。" />
   <meta name="theme-color" content="#1E6F5C" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
@@ -23,7 +23,8 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" class="tool-btn" id="btn-tts-toggle" aria-label="切換語音朗讀">🔊 朗讀開</button>
+        <button type="button" class="star-pill" id="btn-star-wallet" aria-label="查看我的星星與獎品商店">⭐ <span id="topbar-star-count">10</span></button>
+        <button type="button" class="tool-btn" id="btn-tts-toggle" aria-label="切換語音朗讀">🔊 <span class="hide-sm">朗讀開</span></button>
         <button type="button" class="tool-btn" id="btn-ai-settings" aria-label="AI大腦與學生設定">⚙️ <span class="hide-sm">AI大腦與設定</span></button>
       </div>
     </header>
@@ -34,7 +35,7 @@
       <div class="pill-group" id="grade-pills"></div>
     </section>
 
-    <!-- 三大核心分頁 -->
+    <!-- 四大核心分頁 -->
     <nav class="mode-tabs" role="tablist" aria-label="主要學習模式">
       <button type="button" class="mode-tab active" data-tab="graph" role="tab" aria-selected="true">
         <span>🗺️</span><span>知識星圖</span>
@@ -44,6 +45,9 @@
       </button>
       <button type="button" class="mode-tab" data-tab="clinic" role="tab" aria-selected="false">
         <span>🩺</span><span>錯題鷹架診所</span>
+      </button>
+      <button type="button" class="mode-tab" data-tab="rewards" role="tab" aria-selected="false">
+        <span>🎁</span><span>集星換獎品</span>
       </button>
     </nav>
 
@@ -97,7 +101,7 @@
 
           <!-- 生活情境挑戰題 -->
           <div class="question-box">
-            <div style="font-size:0.8rem;font-weight:900;color:var(--sage-dark);">📖 本關生活情境題</div>
+            <div style="font-size:0.8rem;font-weight:900;color:var(--sage-dark);">📖 本關生活情境題（每對一層 +1⭐・首次點亮再送 +5⭐）</div>
             <div class="question-text" id="tutor-problem"></div>
           </div>
 
@@ -132,7 +136,7 @@
           <div class="chat-log" id="chat-log" aria-live="polite"></div>
 
           <form class="chat-input-row" id="chat-form">
-            <input type="text" id="chat-input" placeholder="例如：1/2 + 1/3 怎麼通分？或輸入不懂的題目..." autocomplete="off" />
+            <input type="text" id="chat-input" placeholder="例如：1/2 + 1/3 怎麼通分？或打 8 折怎麼算？" autocomplete="off" />
             <button type="submit" class="btn btn-sky btn-sm" id="chat-send-btn">發問</button>
           </form>
         </aside>
@@ -149,7 +153,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sage btn-sm" id="btn-copy-report">📋 複製家長／老師報告</button>
-            <button type="button" class="btn btn-sm" id="btn-reset-progress">🔄 重設紀錄</button>
+            <button type="button" class="btn btn-sm" id="btn-reset-progress">🔄 重設學習進度</button>
           </div>
         </div>
 
@@ -162,6 +166,51 @@
         <div id="subject-bars"></div>
       </div>
     </section>
+
+    <!-- TAB 4: 國小生集星換獎品動機系統 -->
+    <section id="panel-rewards" class="panel" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>🎁 國小生集星換獎品商店</h2>
+            <p class="card-sub">答對每層鷹架 +1⭐、點亮新知識星 +5⭐、每日首學連勝再送 +3⭐！集滿星星就能換真實獎品券喔！</p>
+          </div>
+        </div>
+
+        <!-- 等級與稱號進度橫幅 -->
+        <div class="rank-banner" id="rank-banner"></div>
+
+        <!-- 4 格星星統計 -->
+        <div class="stats-grid" id="reward-stats"></div>
+
+        <!-- 獎品商店櫥窗 -->
+        <div class="card-head" style="margin-top:8px;">
+          <div>
+            <h3 style="margin:0;font-size:1.08rem;font-weight:900;">🏪 獎品兌換櫥窗（家長／老師皆可自訂）</h3>
+          </div>
+        </div>
+        <div class="reward-grid" id="reward-grid"></div>
+
+        <!-- 家長／老師新增自訂獎品列 -->
+        <form class="add-reward-form" id="add-reward-form">
+          <div style="font-size:0.88rem;font-weight:900;color:var(--sage-dark);margin-bottom:8px;">➕ 家長／老師自訂專屬獎品</div>
+          <div class="add-reward-inputs">
+            <input type="text" id="rw-emoji" value="🏆" maxlength="4" aria-label="獎品圖示" style="width:62px;text-align:center;" />
+            <input type="text" id="rw-title" placeholder="例如：週末去吃麥當勞、班上免寫一行生字" required />
+            <input type="number" id="rw-cost" min="1" max="500" value="20" aria-label="所需星星數" style="width:92px;" />
+            <button type="submit" class="btn btn-sage btn-sm">加入商店</button>
+          </div>
+        </form>
+
+        <!-- 我的數位獎品兌換券夾 -->
+        <h3 style="margin:18px 0 10px;font-size:1.08rem;font-weight:900;">🎫 我的獎品兌換券夾（給爸媽或老師核銷蓋章）</h3>
+        <div class="voucher-list" id="voucher-list"></div>
+
+        <!-- 最近得星明細 -->
+        <h3 style="margin:18px 0 10px;font-size:1.02rem;font-weight:900;">✨ 最近集星＆兌換紀錄</h3>
+        <div class="history-list" id="star-history-list"></div>
+      </div>
+    </section>
   </div>
 
   <!-- 設定與 BYOK 免費 Gemini AI 彈窗 -->
@@ -169,7 +218,7 @@
     <div class="modal-card">
       <h3 id="settings-title">⚙️ AI 大腦與學生設定</h3>
       <p class="card-sub" style="margin-bottom:12px;">
-        免金鑰就能 100% 離線使用內建 1–6 年級知識星圖與三層鷹架題庫！若希望「自由發問」能回答任意課外作業題，家長可選填免費 Google AI Studio（Gemini）金鑰，金鑰只會保存在這台裝置的瀏覽器本機。
+        免金鑰就能 100% 離線使用內建 1–6 年級 44 個知識星圖與三層鷹架題庫！若希望「自由發問」能回答任意課外作業題，家長可選填免費 Google AI Studio（Gemini）金鑰，金鑰只會保存在這台裝置的瀏覽器本機。
       </p>
 
       <div class="field">

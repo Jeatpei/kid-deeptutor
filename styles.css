@@ -171,6 +171,31 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   color: #FFFDF9;
 }
 
+.star-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: var(--honey);
+  color: var(--ink);
+  border: 2px solid var(--border-strong);
+  box-shadow: 0 2px 0 var(--border-strong);
+  font-family: var(--font-num);
+  font-weight: 900;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  transition: transform 0.08s ease, background 0.14s ease;
+}
+
+.star-pill:hover {
+  background: #F2B53F;
+}
+
+.star-pill:active {
+  transform: translateY(1px);
+}
+
 /* Grade & Subject Filter Ribbon */
 .filter-ribbon {
   display: flex;
@@ -218,10 +243,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   color: #FFFDF9;
 }
 
-/* 3 Main Mode Tabs */
+/* 4 Main Mode Tabs */
 .mode-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -230,14 +255,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 12px 10px;
+  gap: 7px;
+  padding: 12px 8px;
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 2px solid var(--border-strong);
   box-shadow: 0 3px 0 var(--border-strong);
   font-weight: 900;
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   white-space: nowrap;
   transition: transform 0.08s ease, background 0.14s ease;
 }
@@ -259,6 +284,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .mode-tab[data-tab="clinic"].active {
   background: var(--coral);
+}
+
+.mode-tab[data-tab="rewards"].active {
+  background: var(--honey);
+  color: var(--ink);
 }
 
 /* Panels */
@@ -806,6 +836,176 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   transform: translateX(-50%) translateY(0);
 }
 
+/* =========================================================
+   TAB 4: STAR REWARDS & VOUCHER SHOP (集星換獎品)
+   ========================================================= */
+.rank-banner {
+  background: linear-gradient(135deg, #FEF5DC 0%, #FBE9B7 100%);
+  border: 2px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 15px 18px;
+  margin-bottom: 14px;
+}
+
+.rank-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.rank-title {
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.rank-bar-track {
+  height: 13px;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.85);
+  border: 1.5px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.rank-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--sage) 0%, #2C9B7F 100%);
+  transition: width 0.3s ease;
+}
+
+.reward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.reward-card {
+  background: var(--bg-cream);
+  border: 2px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.reward-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reward-emoji {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.reward-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--honey-soft);
+  border: 1.5px solid var(--border-strong);
+  font-family: var(--font-num);
+  font-weight: 900;
+  font-size: 0.86rem;
+  color: var(--honey-dark);
+}
+
+.add-reward-form {
+  background: var(--sage-soft);
+  border: 2px dashed var(--sage);
+  border-radius: 16px;
+  padding: 13px 14px;
+}
+
+.add-reward-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.add-reward-inputs input {
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.add-reward-inputs #rw-title {
+  flex: 1;
+  min-width: 180px;
+}
+
+.voucher-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 12px;
+}
+
+.voucher-card {
+  background: linear-gradient(135deg, #FFFDF9 0%, #FFF6DA 100%);
+  border: 2px dashed var(--honey-dark);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.voucher-card.used {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  opacity: 0.78;
+}
+
+.voucher-code {
+  font-family: var(--font-num);
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: var(--bg-cream);
+  border: 1.5px solid var(--border);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.history-delta {
+  font-family: var(--font-num);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.history-delta.plus { color: var(--sage-dark); }
+.history-delta.minus { color: var(--coral); }
+
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
   .graph-workspace,
@@ -830,7 +1030,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   }
 
   .brand-text h1 {
-    font-size: 0.94rem;
+    font-size: 0.92rem;
   }
 
   .brand-sub {
@@ -842,20 +1042,23 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     font-size: 0.78rem;
   }
 
+  .star-pill {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
+
   .tool-btn .hide-sm {
     display: none;
   }
 
   .mode-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
 
   .mode-tab {
-    padding: 9px 4px;
-    font-size: 0.8rem;
-    flex-direction: column;
-    gap: 2px;
+    padding: 9px 6px;
+    font-size: 0.84rem;
   }
 
   .card {
@@ -870,5 +1073,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .reward-grid,
+  .voucher-list,
+  .clinic-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

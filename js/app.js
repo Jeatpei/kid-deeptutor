@@ -1,8 +1,18 @@
-// 小樹苗 AI 伴學家教（Kid DeepTutor）主控程式
+// 小樹苗 AI 伴學家教（Kid DeepTutor）主控程式（含 44 單元知識星圖 × 三層鷹架 × 集星換獎品）
 
 import { SUBJECTS, CURRICULUM_NODES } from '../data/curriculum.js';
 import { renderKnowledgeGraph } from './graph.js';
 import { askSocraticTutor, getApiKey, saveApiKey, hasApiKey } from './ai.js';
+import {
+  createDefaultRewardState,
+  normalizeRewardState,
+  getRankInfo,
+  earnStars,
+  redeemRewardItem,
+  toggleVoucherRedeemed,
+  addCustomRewardItem,
+  removeRewardItem
+} from './rewards.js';
 
 const STORAGE_KEY = 'kid_deeptutor_v1';
 
@@ -24,10 +34,10 @@ const STATUS_META = {
 };
 
 const QUICK_ASKS = {
-  math: ['通分怎麼算？', '1/2 + 1/3 怎麼做？', '6 × 7 忘記口訣怎麼辦？', '圓面積公式為什麼要半徑×半徑？'],
-  chinese: ['什麼是譬喻和擬人法？', '怎麼找文章段落大意？', '成語畫蛇添足什麼意思？'],
-  science: ['為什麼燈泡串聯比較暗？', '怎麼分辨酸性和鹼性？', '槓桿怎麼樣才會省力？'],
-  social: ['台灣唯一不靠海是哪個縣市？', '荷蘭時代留下什麼古蹟？', '什麼是民主投票？']
+  math: ['通分怎麼算？', '1/2 + 1/3 怎麼做？', '打 8 折怎麼算？', '四則運算誰先算？', '長方體體積怎麼求？'],
+  chinese: ['什麼是譬喻和擬人法？', '作文起承轉合怎麼寫？', '議論文三要素是什麼？', '文言文裡的「之」是什麼意思？'],
+  science: ['磁鐵為什麼會同極相斥？', '為什麼燈泡串聯比較暗？', '吉他弦怎麼調才會變高音？', '梅雨滯留鋒是什麼？'],
+  social: ['高鐵一日生活圈是什麼？', '台灣黑熊胸前有什麼特徵？', '理財的需要和想要有什麼不同？']
 };
 
 const NODE_BY_ID = new Map(CURRICULUM_NODES.map((n) => [n.id, n]));
@@ -44,7 +54,8 @@ function loadState() {
     progress: {
       m1_add: { status: 'mastered', mistakes: 0, attempts: 1, lastSeen: Date.now() - 86400000 },
       m2_mul: { status: 'mastered', mistakes: 0, attempts: 1, lastSeen: Date.now() - 43200000 }
-    }
+    },
+    rewards: createDefaultRewardState()
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -53,7 +64,8 @@ function loadState() {
     return {
       ...defaults,
       ...parsed,
-      progress: parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : defaults.progress
+      progress: parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : defaults.progress,
+      rewards: normalizeRewardState(parsed.rewards)
     };
   } catch {
     return defaults;
@@ -69,7 +81,7 @@ let tutorSession = {
   stepCleared: false,
   completed: false,
   wrongPicked: new Set(),
-  feedbackType: 'normal', // 'normal' | 'warn' | 'celebrate'
+  feedbackType: 'normal',
   feedbackText: ''
 };
 
@@ -89,7 +101,8 @@ function saveState() {
       selectedGrade: state.selectedGrade,
       selectedNodeId: state.selectedNodeId,
       ttsEnabled: state.ttsEnabled,
-      progress: state.progress
+      progress: state.progress,
+      rewards: state.rewards
     }));
   } catch {
     // ignore
@@ -104,6 +117,8 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 const els = {
   greeting: $('#student-greeting'),
+  starWalletBtn: $('#btn-star-wallet'),
+  topbarStarCount: $('#topbar-star-count'),
   aiStatusBtn: $('#btn-ai-settings'),
   ttsToggleBtn: $('#btn-tts-toggle'),
   gradePills: $('#grade-pills'),
@@ -112,7 +127,8 @@ const els = {
   panels: {
     graph: $('#panel-graph'),
     tutor: $('#panel-tutor'),
-    clinic: $('#panel-clinic')
+    clinic: $('#panel-clinic'),
+    rewards: $('#panel-rewards')
   },
   kgSvg: $('#kg-svg'),
   graphHeading: $('#graph-heading'),
@@ -147,6 +163,17 @@ const els = {
   btnCopyReport: $('#btn-copy-report'),
   btnResetProgress: $('#btn-reset-progress'),
 
+  // Tab 4 Rewards
+  rankBanner: $('#rank-banner'),
+  rewardStats: $('#reward-stats'),
+  rewardGrid: $('#reward-grid'),
+  addRewardForm: $('#add-reward-form'),
+  rwEmoji: $('#rw-emoji'),
+  rwTitle: $('#rw-title'),
+  rwCost: $('#rw-cost'),
+  voucherList: $('#voucher-list'),
+  starHistoryList: $('#star-history-list'),
+
   // Modal & Toast
   modal: $('#settings-modal'),
   inputStudentName: $('#input-student-name'),
@@ -158,7 +185,7 @@ const els = {
 };
 
 // =======================================================
-// Helpers: Toast & Voice TTS
+// Helpers: Toast, Voice TTS, Format Time
 // =======================================================
 let toastTimer = null;
 function showToast(msg) {
@@ -166,7 +193,7 @@ function showToast(msg) {
   els.toast.textContent = msg;
   els.toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2900);
 }
 
 function speakText(text) {
@@ -183,6 +210,15 @@ function speakText(text) {
   } catch {
     // ignore speech errors
   }
+}
+
+function formatDateTime(ts) {
+  const d = new Date(ts);
+  const m = d.getMonth() + 1;
+  const day = d.getDate();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${m}/${day} ${hh}:${mm}`;
 }
 
 function getFilteredNodes() {
@@ -212,8 +248,12 @@ function ensureNodeProgress(nodeId) {
 // Topbar & Filters
 // =======================================================
 function renderTopbar() {
+  const rank = getRankInfo(state.rewards.totalStarsEarned);
   if (els.greeting) {
-    els.greeting.textContent = `歡迎回來，${state.studentName}！點亮你的 1–6 年級知識樹`;
+    els.greeting.textContent = `${state.studentName}（${rank.title}）｜全課綱 ${CURRICULUM_NODES.length} 單元`;
+  }
+  if (els.topbarStarCount) {
+    els.topbarStarCount.textContent = String(state.rewards.starsBalance);
   }
   const connected = hasApiKey();
   if (els.aiStatusBtn) {
@@ -223,7 +263,9 @@ function renderTopbar() {
       : '⚙️ <span class="hide-sm">AI大腦與設定</span>';
   }
   if (els.ttsToggleBtn) {
-    els.ttsToggleBtn.textContent = state.ttsEnabled ? '🔊 朗讀開' : '🔇 靜音中';
+    els.ttsToggleBtn.innerHTML = state.ttsEnabled
+      ? '🔊 <span class="hide-sm">朗讀開</span>'
+      : '🔇 <span class="hide-sm">靜音中</span>';
   }
   if (els.chatModeBadge) {
     els.chatModeBadge.textContent = connected
@@ -234,7 +276,6 @@ function renderTopbar() {
 }
 
 function renderFilters() {
-  // 年級膠囊
   const gradeKeys = ['all', 1, 2, 3, 4, 5, 6];
   els.gradePills.innerHTML = '';
   for (const g of gradeKeys) {
@@ -255,13 +296,13 @@ function renderFilters() {
     els.gradePills.appendChild(btn);
   }
 
-  // 科目膠囊
   els.subjPills.innerHTML = '';
   for (const s of SUBJECTS) {
+    const count = CURRICULUM_NODES.filter((n) => n.subject === s.id).length;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `subj-pill${state.selectedSubject === s.id ? ' active' : ''}`;
-    btn.textContent = s.name;
+    btn.textContent = `${s.name} (${count})`;
     btn.addEventListener('click', () => {
       state.selectedSubject = s.id;
       const visible = getFilteredNodes();
@@ -291,6 +332,7 @@ function switchTab(tabId) {
   if (tabId === 'graph') renderGraphPanel();
   if (tabId === 'tutor') renderTutorPanel();
   if (tabId === 'clinic') renderClinicPanel();
+  if (tabId === 'rewards') renderRewardsPanel();
 }
 
 // =======================================================
@@ -301,7 +343,7 @@ function renderGraphPanel() {
   const subj = SUBJECT_BY_ID.get(state.selectedSubject);
   if (els.graphHeading) {
     const gLabel = GRADE_NAMES[state.selectedGrade] || `${state.selectedGrade}年級`;
-    els.graphHeading.textContent = `${subj.name} 知識星圖（${gLabel}）`;
+    els.graphHeading.textContent = `${subj.name} 知識星圖（${gLabel}・共 ${visible.length} 單元）`;
   }
 
   if (visible.length > 0 && !visible.some((n) => n.id === state.selectedNodeId)) {
@@ -344,7 +386,11 @@ function renderNodeInspector(node) {
 
   const nextHtml = nextNodes.length > 0
     ? nextNodes.map((nn) => `<button type="button" class="btn btn-sm" data-jump-node="${nn.id}">🚀 ${nn.grade}年級・${nn.title}</button>`).join('')
-    : '<span class="card-sub">🎉 恭喜！這是高年級進階總整單元！</span>';
+    : '<span class="card-sub">🎉 這是該系列的進階總整單元！</span>';
+
+  const starHint = status === 'mastered'
+    ? '溫故知新通關可再賺 +5⭐（每層+1⭐＋複習+2⭐）'
+    : '首次點亮此星最高可賺 +8⭐（每層+1⭐＋破關+5⭐）';
 
   els.nodeInspector.innerHTML = `
     <div class="tag-row">
@@ -369,6 +415,8 @@ function renderNodeInspector(node) {
       <div style="font-size:0.82rem;font-weight:900;color:var(--ink-muted);">🚀 學會後可以解鎖的進階單元</div>
       <div class="prereq-chips">${nextHtml}</div>
     </div>
+
+    <div style="font-size:0.8rem;font-weight:800;color:var(--honey-dark);">⭐ ${starHint}</div>
 
     ${prog && prog.attempts > 0
       ? `<div style="font-size:0.8rem;font-weight:800;color:var(--ink-soft);">已練習 ${prog.attempts} 次・累計答錯引導 ${prog.mistakes} 次</div>`
@@ -463,7 +511,6 @@ function renderTutorPanel() {
     <span class="meta-tag ${stMeta.cls}">${stMeta.label}</span>
   `;
 
-  // 3 層鷹架階梯條
   els.scaffoldLadder.innerHTML = node.steps.map((st, idx) => {
     let cls = 'ladder-step';
     let prefix = `${idx + 1}.`;
@@ -480,7 +527,6 @@ function renderTutorPanel() {
 
   els.tutorProblem.textContent = node.problem;
 
-  // 貓頭鷹老師對話氣泡
   els.owlBubble.className = 'owl-bubble';
   if (tutorSession.feedbackType === 'warn') {
     els.owlBubble.classList.add('warn');
@@ -493,7 +539,6 @@ function renderTutorPanel() {
   }
   els.owlMsg.textContent = tutorSession.feedbackText || step.owl;
 
-  // 若孩子答錯且此節點有未精熟的先備知識，自動跳出先備補救按鈕！
   const unmasteredPrereqs = (node.prereqs || [])
     .map((id) => NODE_BY_ID.get(id))
     .filter((pn) => pn && getNodeStatus(pn.id) !== 'mastered');
@@ -516,7 +561,6 @@ function renderTutorPanel() {
     els.prereqAlertBox.innerHTML = '';
   }
 
-  // 選項按鈕
   const letters = ['A', 'B', 'C', 'D'];
   els.choiceGrid.innerHTML = '';
   step.options.forEach((opt, idx) => {
@@ -538,7 +582,6 @@ function renderTutorPanel() {
     els.choiceGrid.appendChild(btn);
   });
 
-  // 下一步 / 破關操作列
   els.tutorNextRow.innerHTML = '';
   if (tutorSession.completed) {
     const nextNodes = getNextDependentNodes(node.id);
@@ -560,12 +603,12 @@ function renderTutorPanel() {
       els.tutorNextRow.appendChild(nextBtn);
     }
 
-    const mapBtn = document.createElement('button');
-    mapBtn.type = 'button';
-    mapBtn.className = 'btn btn-honey';
-    mapBtn.textContent = '🗺️ 去看發亮的知識星圖';
-    mapBtn.addEventListener('click', () => switchTab('graph'));
-    els.tutorNextRow.appendChild(mapBtn);
+    const rewardBtn = document.createElement('button');
+    rewardBtn.type = 'button';
+    rewardBtn.className = 'btn btn-honey';
+    rewardBtn.textContent = `🎁 去換獎品（目前 ${state.rewards.starsBalance} ⭐）`;
+    rewardBtn.addEventListener('click', () => switchTab('rewards'));
+    els.tutorNextRow.appendChild(rewardBtn);
   } else if (tutorSession.stepCleared) {
     const nextStepBtn = document.createElement('button');
     nextStepBtn.type = 'button';
@@ -599,14 +642,27 @@ function handleChoiceClick(node, step, pickedIdx) {
     if (isLast) {
       tutorSession.completed = true;
       tutorSession.feedbackType = 'celebrate';
-      tutorSession.feedbackText = step.rightTip;
+      const wasMastered = prog.status === 'mastered';
       prog.status = 'mastered';
-      showToast(`🌟 恭喜！已點亮「${node.title}」知識星圖！`);
+
+      // 第3層答對 +1⭐，加上首次點亮 +5⭐（或複習 +2⭐）＋每日首學連勝 +3⭐
+      const finishBonus = wasMastered ? 3 : 6;
+      const reason = wasMastered
+        ? `🔄 溫故知新完成「${node.title}」`
+        : `🌟 首次點亮「${node.grade}年級・${node.title}」`;
+      const { totalDelta, dailyBonusAwarded } = earnStars(state.rewards, finishBonus, reason, { checkDailyBonus: true });
+
+      const bonusNote = dailyBonusAwarded > 0 ? `（含每日勤學 +${dailyBonusAwarded}⭐！）` : '';
+      tutorSession.feedbackText = `${step.rightTip} ⭐ 恭喜獲得 +${totalDelta} 顆星星${bonusNote}`;
+      showToast(`🌟 點亮「${node.title}」！獲得 +${totalDelta} ⭐（現有 ${state.rewards.starsBalance} ⭐）`);
     } else {
       tutorSession.feedbackType = 'normal';
-      tutorSession.feedbackText = `✅ ${step.rightTip}`;
+      earnStars(state.rewards, 1, `🪜 完成「${node.title}」第 ${tutorSession.stepIdx + 1} 層鷹架`);
+      tutorSession.feedbackText = `✅ ${step.rightTip}（獲得 +1 ⭐）`;
+      showToast(`⭐ 答對第 ${tutorSession.stepIdx + 1} 層鷹架！+1 顆星星`);
     }
     saveState();
+    renderTopbar();
     renderTutorPanel();
     speakText(tutorSession.feedbackText);
   } else {
@@ -736,28 +792,26 @@ function renderClinicPanel() {
     </div>
   `;
 
-  // 需補救 / 進行中節點處方箋
   const struggleNodes = CURRICULUM_NODES.filter((n) => {
     const st = getNodeStatus(n.id);
     return st === 'needs_help' || st === 'learning';
   });
 
   if (struggleNodes.length === 0) {
-    // 推薦下一個尚未探索的節點
-    const recommended = CURRICULUM_NODES.filter((n) => getNodeStatus(n.id) === 'new').slice(0, 3);
+    const recommended = CURRICULUM_NODES.filter((n) => getNodeStatus(n.id) === 'new' && n.grade >= 3).slice(0, 3);
     els.clinicList.innerHTML = recommended.map((n) => {
       const subj = SUBJECT_BY_ID.get(n.subject);
       return `
         <div class="clinic-item">
           <div>
             <div class="tag-row" style="margin-bottom:6px;">
-              <span class="meta-tag sage">✨ 推薦下一步挑戰</span>
+              <span class="meta-tag sage">✨ 推薦中高年級挑戰</span>
               <span class="meta-tag">${subj.name}・${n.grade}年級</span>
             </div>
             <div style="font-size:1.04rem;font-weight:900;">${n.title}</div>
             <p class="card-sub">${n.summary}</p>
           </div>
-          <button type="button" class="btn btn-sage btn-sm" data-clinic-start="${n.id}">🦉 開始搭鷹架學習</button>
+          <button type="button" class="btn btn-sage btn-sm" data-clinic-start="${n.id}">🦉 開始搭鷹架賺星星</button>
         </div>
       `;
     }).join('');
@@ -798,7 +852,6 @@ function renderClinicPanel() {
     btn.addEventListener('click', () => startTutorForNode(btn.dataset.clinicStart));
   });
 
-  // 各科精熟度長條圖
   els.subjectBars.innerHTML = SUBJECTS.map((subj) => {
     const subNodes = CURRICULUM_NODES.filter((n) => n.subject === subj.id);
     const done = subNodes.filter((n) => getNodeStatus(n.id) === 'mastered').length;
@@ -820,10 +873,12 @@ function renderClinicPanel() {
 function copyParentReport() {
   const mastered = CURRICULUM_NODES.filter((n) => getNodeStatus(n.id) === 'mastered');
   const help = CURRICULUM_NODES.filter((n) => getNodeStatus(n.id) === 'needs_help');
+  const rank = getRankInfo(state.rewards.totalStarsEarned);
   const lines = [
     `【小樹苗 AI 伴學家教｜學習鷹架診斷報告】`,
-    `學生：${state.studentName}`,
-    `總精熟進度：${mastered.length} / ${CURRICULUM_NODES.length} 個知識節點（${Math.round((mastered.length / CURRICULUM_NODES.length) * 100)}%）`,
+    `學生：${state.studentName}（${rank.title}）`,
+    `集星進度：累計 ${state.rewards.totalStarsEarned} ⭐｜目前可用 ${state.rewards.starsBalance} ⭐｜連續學習 ${state.rewards.streakDays} 天`,
+    `課綱精熟：${mastered.length} / ${CURRICULUM_NODES.length} 個知識節點（${Math.round((mastered.length / CURRICULUM_NODES.length) * 100)}%）`,
     `已精熟單元：${mastered.length ? mastered.map((n) => `${n.grade}年級${n.title}`).join('、') : '尚在起步階段'}`,
     `建議加強鷹架：${help.length ? help.map((n) => `${n.grade}年級${n.title}`).join('、') : '目前無紅燈錯題，表現超棒！'}`
   ];
@@ -836,6 +891,142 @@ function copyParentReport() {
   } else {
     showToast('📋 已整理診斷報告！');
   }
+}
+
+// =======================================================
+// TAB 4: Elementary Star Rewards & Voucher Shop
+// =======================================================
+function renderRewardsPanel() {
+  const rw = state.rewards;
+  const rank = getRankInfo(rw.totalStarsEarned);
+  const activeVouchers = rw.vouchers.filter((v) => !v.used).length;
+
+  els.rankBanner.innerHTML = `
+    <div class="rank-top">
+      <div class="rank-title">${rank.title}</div>
+      <div style="font-size:0.84rem;font-weight:900;color:var(--honey-dark);">
+        ${rank.remaining > 0 ? `再賺 ${rank.remaining} ⭐ 升級成「${rank.nextTitle}」` : '🎉 已登上最高榮耀稱號！'}
+      </div>
+    </div>
+    <div class="rank-bar-track">
+      <div class="rank-bar-fill" style="width:${rank.pct}%;"></div>
+    </div>
+  `;
+
+  els.rewardStats.innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">⭐ 可兌換星星餘額</div>
+      <div class="stat-num" style="color:var(--honey-dark);">${rw.starsBalance}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">🏆 累計總獲得星星</div>
+      <div class="stat-num">${rw.totalStarsEarned}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">🔥 連續學習天數</div>
+      <div class="stat-num" style="color:var(--coral);">${rw.streakDays} 天</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">🎫 待核銷兌換券</div>
+      <div class="stat-num" style="color:var(--sky);">${activeVouchers} 張</div>
+    </div>
+  `;
+
+  // 獎品商店卡片
+  els.rewardGrid.innerHTML = rw.catalog.map((item) => {
+    const canAfford = rw.starsBalance >= item.cost;
+    const diff = item.cost - rw.starsBalance;
+    return `
+      <div class="reward-card" data-reward-id="${item.id}">
+        <div>
+          <div class="reward-card-head">
+            <div class="reward-emoji">${item.emoji}</div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="reward-cost">⭐ ${item.cost}</span>
+              ${item.custom ? `<button type="button" class="btn btn-sm" data-del-reward="${item.id}" aria-label="刪除自訂獎品" style="padding:3px 7px;">✕</button>` : ''}
+            </div>
+          </div>
+          <div style="font-size:1.02rem;font-weight:900;margin-top:8px;">${item.title}</div>
+          <p class="card-sub" style="margin-top:4px;">${item.desc}</p>
+        </div>
+        <button type="button" class="btn ${canAfford ? 'btn-honey' : ''} btn-sm" data-redeem-id="${item.id}" ${canAfford ? '' : 'disabled'} style="width:100%;${canAfford ? '' : 'opacity:0.62;cursor:not-allowed;'}">
+          ${canAfford ? `🎁 立刻兌換（花 ${item.cost} ⭐）` : `還差 ${diff} ⭐ 加油！`}
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  els.rewardGrid.querySelectorAll('[data-redeem-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = redeemRewardItem(state.rewards, btn.dataset.redeemId);
+      if (!res.ok) {
+        showToast(res.error);
+        return;
+      }
+      saveState();
+      renderTopbar();
+      renderRewardsPanel();
+      showToast(`🎉 兌換成功！已發出「${res.voucher.title}」兌換券（${res.voucher.code}）！`);
+      speakText(`太棒了！你成功兌換了${res.voucher.title}，快拿兌換券給爸爸媽媽或老師看喔！`);
+    });
+  });
+
+  els.rewardGrid.querySelectorAll('[data-del-reward]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (removeRewardItem(state.rewards, btn.dataset.delReward)) {
+        saveState();
+        renderRewardsPanel();
+        showToast('已刪除該項自訂獎品');
+      }
+    });
+  });
+
+  // 我的數位兌換券夾
+  if (rw.vouchers.length === 0) {
+    els.voucherList.innerHTML = `
+      <div class="prereq-box" style="grid-column:1 / -1;">
+        <span class="card-sub">還沒兌換過獎品券喔！去「🦉 鷹架伴學教室」點亮知識星集滿星星，就可以在上面挑一個最想要的獎品！</span>
+      </div>
+    `;
+  } else {
+    els.voucherList.innerHTML = rw.vouchers.map((v) => `
+      <div class="voucher-card${v.used ? ' used' : ''}">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span class="voucher-code">${v.code}・${formatDateTime(v.createdAt)}</span>
+            <span class="meta-tag ${v.used ? 'sage' : 'honey'}">${v.used ? '✅ 已核銷完成' : '🎟️ 可出示領獎'}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+            <span style="font-size:1.6rem;">${v.emoji}</span>
+            <div>
+              <div style="font-size:0.98rem;font-weight:900;">${v.title}</div>
+              <div style="font-size:0.78rem;font-weight:800;color:var(--ink-muted);">得獎小達人：${state.studentName}（花費 ${v.cost} ⭐）</div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm ${v.used ? '' : 'btn-sage'}" data-toggle-voucher="${v.id}" style="width:100%;">
+          ${v.used ? '↩️ 取消核銷狀態' : '✅ 家長／老師蓋章核銷'}
+        </button>
+      </div>
+    `).join('');
+
+    els.voucherList.querySelectorAll('[data-toggle-voucher]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isNowUsed = toggleVoucherRedeemed(state.rewards, btn.dataset.toggleVoucher);
+        saveState();
+        renderRewardsPanel();
+        showToast(isNowUsed ? '✅ 已蓋章核銷獎品券！' : '已恢復為未核銷狀態');
+      });
+    });
+  }
+
+  // 最近集星紀錄
+  els.starHistoryList.innerHTML = rw.history.slice(0, 8).map((h) => `
+    <div class="history-row">
+      <span>${h.reason} <span style="color:var(--ink-soft);font-size:0.76rem;">(${formatDateTime(h.time)})</span></span>
+      <span class="history-delta ${h.delta >= 0 ? 'plus' : 'minus'}">${h.delta >= 0 ? `+${h.delta}` : h.delta} ⭐</span>
+    </div>
+  `).join('');
 }
 
 // =======================================================
@@ -855,6 +1046,10 @@ function bindEvents() {
   els.modeTabs.forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
+
+  if (els.starWalletBtn) {
+    els.starWalletBtn.addEventListener('click', () => switchTab('rewards'));
+  }
 
   els.aiStatusBtn.addEventListener('click', openSettingsModal);
   els.btnCloseModal.addEventListener('click', closeSettingsModal);
@@ -906,14 +1101,34 @@ function bindEvents() {
     submitChatQuestion(els.chatInput.value);
   });
 
+  els.addRewardForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const added = addCustomRewardItem(state.rewards, {
+      emoji: els.rwEmoji.value,
+      title: els.rwTitle.value,
+      cost: els.rwCost.value
+    });
+    if (!added) {
+      showToast('請輸入獎品名稱喔！');
+      return;
+    }
+    els.rwTitle.value = '';
+    saveState();
+    renderRewardsPanel();
+    showToast(`🎁 已新增專屬獎品「${added.title}」（${added.cost} ⭐）！`);
+  });
+
   els.btnCopyReport.addEventListener('click', copyParentReport);
 
   els.btnResetProgress.addEventListener('click', () => {
     state.progress = {};
+    state.rewards = createDefaultRewardState();
     saveState();
+    renderTopbar();
     renderClinicPanel();
     renderGraphPanel();
-    showToast('🔄 已重設全部知識星圖進度');
+    renderRewardsPanel();
+    showToast('🔄 已重設學習星圖與集星紀錄');
   });
 }
 
